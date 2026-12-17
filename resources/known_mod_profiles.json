@@ -1,0 +1,172 @@
+{
+  "schemaVersion": 1,
+  "profiles": [
+    {
+      "id": "wheeler",
+      "modName": "Wheeler",
+      "root": "data",
+      "format": "ini",
+      "configPaths": [
+        "SKSE/Plugins/Wheeler.ini",
+        "SKSE/Plugins/Wheeler/Wheeler.ini",
+        "SKSE/Plugins/Wheeler/config.json"
+      ],
+      "activeMarkers": ["Wheeler.dll"],
+      "encoding": "dxscancode",
+      "scope": "gameplay",
+      "bindings": [
+        { "actionName": "Open Wheel", "section": "Controls", "keyPath": "OpenKey" },
+        { "actionName": "Open Wheel", "section": "Keybinds", "keyPath": "ToggleKey" },
+        { "actionName": "Open Wheel", "section": "General", "keyPath": "Hotkey" },
+        { "actionName": "Next Wheel", "section": "Controls", "keyPath": "NextWheelKey" },
+        { "actionName": "Previous Wheel", "section": "Controls", "keyPath": "PrevWheelKey" },
+        { "actionName": "Edit Mode", "section": "Controls", "keyPath": "EditKey" }
+      ]
+    },
+    {
+      "id": "immersive-equipment-displays",
+      "modName": "Immersive Equipment Displays",
+      "root": "data",
+      "format": "ini",
+      "configPaths": [
+        "SKSE/Plugins/ImmersiveEquipmentDisplays.ini"
+      ],
+      "activeMarkers": ["ImmersiveEquipmentDisplays.dll"],
+      "encoding": "dxscancode",
+      "scope": "gameplay",
+      "modifierSection": "UI",
+      "modifierKeyPath": "OpenModifierKey",
+      "bindings": [
+        { "actionName": "Open IED Menu", "section": "UI", "keyPath": "OpenKey" },
+        { "actionName": "Open IED Menu", "section": "Hotkeys", "keyPath": "ToggleMenuKey" }
+      ]
+    },
+    {
+      "id": "smoothcam",
+      "modName": "SmoothCam",
+      "root": "data",
+      "format": "json",
+      "configPaths": [
+        "SKSE/Plugins/SmoothCam.json"
+      ],
+      "activeMarkers": ["SmoothCam.dll"],
+      "encoding": "dxscancode",
+      "scope": "gameplay",
+      "bindings": [
+        { "actionName": "Toggle Mod", "keyPath": "modToggleKey" },
+        { "actionName": "Shoulder Swap", "keyPath": "shoulderSwapKey" },
+        { "actionName": "Toggle Custom Z Offset", "keyPath": "customZKey" },
+        { "actionName": "Next Preset", "keyPath": "nextPresetKey" }
+      ]
+    },
+    {
+      "id": "quickloot-ie",
+      "modName": "QuickLoot IE",
+      "root": "data",
+      "format": "json",
+      "configPaths": [
+        "SKSE/Plugins/QuickLootIE.json",
+        "SKSE/Plugins/QuickLootIE.ini"
+      ],
+      "activeMarkers": ["QuickLootIE.dll"],
+      "encoding": "dxscancode",
+      "scope": "gameplay",
+      "bindings": [
+        { "actionName": "Toggle / Take All", "section": "Controls", "keyPath": "takeAllKey" },
+        { "actionName": "Hide Loot Menu", "section": "Controls", "keyPath": "hideKey" },
+        { "actionName": "Open Container", "section": "Controls", "keyPath": "openKey" }
+      ]
+    },
+    {
+      "id": "dmenu",
+      "modName": "dMenu",
+      "root": "data",
+      "format": "ini",
+      "configPaths": [
+        "SKSE/Plugins/dMenu.ini"
+      ],
+      "activeMarkers": ["dMenu.dll"],
+      "encoding": "dxscancode",
+      "scope": "global",
+      "bindings": [
+        { "actionName": "Open dMenu", "section": "Controls", "keyPath": "ToggleKey" },
+        { "actionName": "Open dMenu", "section": "General", "keyPath": "OpenKey" },
+        { "actionName": "Open dMenu", "section": "Hotkeys", "keyPath": "Hotkey" }
+      ]
+    },
+    {
+      "id": "outfit-gallery",
+      "modName": "OutfitGallery",
+      "root": "data",
+      "format": "json",
+      "configPaths": [
+        "SKSE/Plugins/OutfitGallery.json",
+        "SKSE/Plugins/OutfitGallery.ini"
+      ],
+      "activeMarkers": ["OutfitGallery.dll"],
+      "encoding": "auto",
+      "scope": "gameplay",
+      "bindings": [
+        { "actionName": "Open Outfit Gallery", "section": "Controls", "keyPath": "hotkey" },
+        { "actionName": "Open Outfit Gallery", "section": "Controls", "keyPath": "toggleKey" }
+      ]
+    },
+    {
+      "id": "enb",
+      "modName": "ENB",
+      "root": "game",
+      "format": "ini",
+      "configPaths": [
+        "enblocal.ini"
+      ],
+      "activeMarkers": [],
+      "encoding": "win32vk",
+      "scope": "global",
+      "modifierSection": "INPUT",
+      "modifierKeyPath": "KeyCombination",
+      "bindings": [
+        { "actionName": "Toggle ENB GUI", "section": "INPUT", "keyPath": "KeyEditor" },
+        { "actionName": "Toggle Effects", "section": "INPUT", "keyPath": "KeyUseEffect" },
+        { "actionName": "Toggle FPS Limiter", "section": "INPUT", "keyPath": "KeyFPSLimit" },
+        { "actionName": "Toggle FPS Counter", "section": "INPUT", "keyPath": "KeyShowFPS", "modifierKeyPath": "" },
+        { "actionName": "Take Screenshot", "section": "INPUT", "keyPath": "KeyScreenshot", "modifierKeyPath": "" },
+        { "actionName": "Free VRAM", "section": "INPUT", "keyPath": "KeyFreeVRAM" },
+        { "actionName": "Reload Config", "section": "INPUT", "keyPath": "KeyReadConfig", "modifierKeyPath": "" }
+      ]
+    },
+    {
+      "id": "reshade",
+      "modName": "ReShade",
+      "root": "game",
+      "format": "ini",
+      "configPaths": [
+        "ReShade.ini"
+      ],
+      "activeMarkers": [],
+      "encoding": "reshade_tuple",
+      "scope": "global",
+      "bindings": [
+        { "actionName": "Toggle ReShade Overlay", "section": "INPUT", "keyPath": "KeyOverlay" },
+        { "actionName": "Toggle Effects", "section": "INPUT", "keyPath": "KeyEffects" },
+        { "actionName": "Take Screenshot", "section": "INPUT", "keyPath": "KeyScreenshot" },
+        { "actionName": "Next Preset", "section": "INPUT", "keyPath": "KeyNextPreset" },
+        { "actionName": "Previous Preset", "section": "INPUT", "keyPath": "KeyPreviousPreset" }
+      ]
+    },
+    {
+      "id": "slavetats-ui",
+      "modName": "SlaveTats UI",
+      "root": "data",
+      "format": "json",
+      "configPaths": [
+        "SKSE/Plugins/SlaveTatsUI.json"
+      ],
+      "activeMarkers": ["SlaveTatsUI.dll"],
+      "encoding": "dxscancode",
+      "scope": "gameplay",
+      "bindings": [
+        { "actionName": "Open SlaveTats UI", "keyPath": "hotkey" }
+      ]
+    }
+  ]
+}

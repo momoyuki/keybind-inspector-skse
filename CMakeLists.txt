@@ -20,12 +20,28 @@ set(KEYBIND_CORE_HEADERS
     core/keybind/KeyCode.h
     core/keybind/ConflictAnalyzer.h
     core/keybind/FreeKeyFinder.h
+    core/keybind/scanners/ScannerCommon.h
+    core/keybind/scanners/SimpleJson.h
+    core/keybind/scanners/SimpleIni.h
+    core/keybind/scanners/McmHelperScanner.h
+    core/keybind/scanners/SmfConfigScanner.h
+    core/keybind/scanners/KnownModProfileScanner.h
+    core/keybind/scanners/GenericConfigScanner.h
+    core/keybind/scanners/PassiveScanCoordinator.h
 )
 
 set(KEYBIND_CORE_SOURCES
     core/keybind/KeyCode.cpp
     core/keybind/ConflictAnalyzer.cpp
     core/keybind/FreeKeyFinder.cpp
+    core/keybind/scanners/ScannerCommon.cpp
+    core/keybind/scanners/SimpleJson.cpp
+    core/keybind/scanners/SimpleIni.cpp
+    core/keybind/scanners/McmHelperScanner.cpp
+    core/keybind/scanners/SmfConfigScanner.cpp
+    core/keybind/scanners/KnownModProfileScanner.cpp
+    core/keybind/scanners/GenericConfigScanner.cpp
+    core/keybind/scanners/PassiveScanCoordinator.cpp
 )
 
 add_library(keybind-core STATIC
@@ -88,6 +104,9 @@ if(KEYBIND_INSPECTOR_BUILD_TESTS)
     function(add_keybind_core_test TEST_NAME TEST_SOURCE)
         add_executable(${TEST_NAME} ${TEST_SOURCE})
         target_link_libraries(${TEST_NAME} PRIVATE KeybindInspector::Core)
+        target_compile_definitions(${TEST_NAME} PRIVATE
+            KEYBIND_INSPECTOR_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+        )
         if(MSVC)
             target_compile_options(${TEST_NAME} PRIVATE /W4 /utf-8)
         else()
@@ -100,4 +119,8 @@ if(KEYBIND_INSPECTOR_BUILD_TESTS)
     add_keybind_core_test(ConflictAnalyzerTests tests/core/ConflictAnalyzerTests.cpp)
     add_keybind_core_test(FreeKeyFinderTests tests/core/FreeKeyFinderTests.cpp)
     add_keybind_core_test(ApiContractTests tests/core/ApiContractTests.cpp)
+    add_keybind_core_test(McmHelperScannerTests tests/core/McmHelperScannerTests.cpp)
+    add_keybind_core_test(SmfAndProfileScannerTests tests/core/SmfAndProfileScannerTests.cpp)
+    add_keybind_core_test(GenericConfigScannerTests tests/core/GenericConfigScannerTests.cpp)
+    add_keybind_core_test(PassiveScanCoordinatorTests tests/core/PassiveScanCoordinatorTests.cpp)
 endif()
