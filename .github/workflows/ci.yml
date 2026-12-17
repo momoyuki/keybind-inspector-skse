@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Ensure Ninja is installed
+        run: |
+          if ! command -v ninja >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ninja-build
+          fi
+
+      - name: Configure and test core (Debug)
+        run: |
+          cmake --preset core-debug
+          cmake --build build/core-debug
+          ctest --test-dir build/core-debug --output-on-failure
+
+      - name: Configure and test core (Release)
+        run: |
+          cmake --preset core-release
+          cmake --build build/core-release
+          ctest --test-dir build/core-release --output-on-failure
+
+  plugin-windows:
+    runs-on: windows-2022
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Configure vcpkg environment
+        shell: pwsh
+        run: '"VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" | Out-File -FilePath $env:GITHUB_ENV -Append'
+
+      - name: Build Debug
+        shell: pwsh
+        run: ./build.ps1 -Config debug
+
+      - name: Test Debug
+        shell: pwsh
+        run: ctest --test-dir build/debug --output-on-failure
+
+      - name: Build Release
+        shell: pwsh
+        run: ./build.ps1 -Config release
+
+      - name: Test Release
+        shell: pwsh
+        run: ctest --test-dir build/release --output-on-failure

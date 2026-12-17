@@ -1,0 +1,33 @@
+# Build output
+build/
+out/
+
+# vcpkg installed packages (restored by cmake)
+vcpkg_installed/
+
+# Generated archives
+*.zip
+/artifacts/release/
+
+# Local Git worktrees
+.worktrees/
+
+# MSVC / IDE
+*.user
+*.suo
+*.vc.db
+*.vc.opendb
+.vs/
+.vscode/
+
+# CMake
+CMakeSettings.json
+
+# Compiled artifacts if accidentally placed in root
+*.dll
+*.lib
+*.exp
+*.pdb
+
+# macOS
+.DS_Store
