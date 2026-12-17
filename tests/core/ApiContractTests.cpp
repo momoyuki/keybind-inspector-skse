@@ -45,12 +45,13 @@ static_assert(static_cast<std::uint8_t>(keybind::ConflictSeverity::VanillaOverla
 static_assert(static_cast<std::uint8_t>(keybind::ConflictSeverity::Critical) ==
               static_cast<std::uint8_t>(keybind::api::ConflictSeverity::Critical));
 
+static_assert(keybind::api::kInterfaceVersion1 == 1u);
+static_assert(keybind::api::kMessageRequestInterface == 0x4B424931u);
+
 }  // namespace
 
 int main() {
     CHECK_TRUE(std::strcmp(keybind::api::kPluginName, "KeybindInspector") == 0);
-    CHECK_TRUE(keybind::api::kInterfaceVersion1 == 1u);
-    CHECK_TRUE(keybind::api::kMessageRequestInterface == 0x4B424931u);
 
     keybind::api::InterfaceV1 iface{};
     CHECK_TRUE(iface.version == keybind::api::kInterfaceVersion1);

@@ -8,5 +8,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <string_view>
 
 namespace logger = SKSE::log;
+using namespace std::literals;
