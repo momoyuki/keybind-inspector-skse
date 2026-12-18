@@ -5,6 +5,10 @@
 
 #include <spdlog/sinks/basic_file_sink.h>
 
+#ifdef GetObject
+#undef GetObject
+#endif
+
 #include <filesystem>
 #include <memory>
 #include <string>
