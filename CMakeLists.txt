@@ -29,6 +29,8 @@ set(KEYBIND_CORE_HEADERS
     core/keybind/scanners/GenericConfigScanner.h
     core/keybind/scanners/PassiveScanCoordinator.h
     core/keybind/runtime/KeybindRegistry.h
+    core/keybind/ui/InspectorViewModel.h
+    core/keybind/export/ReportExporter.h
 )
 
 set(KEYBIND_CORE_SOURCES
@@ -44,6 +46,8 @@ set(KEYBIND_CORE_SOURCES
     core/keybind/scanners/GenericConfigScanner.cpp
     core/keybind/scanners/PassiveScanCoordinator.cpp
     core/keybind/runtime/KeybindRegistry.cpp
+    core/keybind/ui/InspectorViewModel.cpp
+    core/keybind/export/ReportExporter.cpp
 )
 
 add_library(keybind-core STATIC
@@ -70,12 +74,14 @@ if(KEYBIND_INSPECTOR_BUILD_PLUGIN)
 
     set(PLUGIN_HEADERS
         include/KeybindInspectorAPI.h
+        include/SKSEMenuFramework.h
         src/pch.h
         src/api/MessagingApiServer.h
         src/runtime/ClassicMcmScanner.h
         src/runtime/ControlMapScanner.h
         src/runtime/McmHelperRuntimeResolver.h
         src/runtime/PapyrusKeyHook.h
+        src/ui/SmfInspectorPage.h
     )
     set(PLUGIN_SOURCES
         src/main.cpp
@@ -84,6 +90,7 @@ if(KEYBIND_INSPECTOR_BUILD_PLUGIN)
         src/runtime/ControlMapScanner.cpp
         src/runtime/McmHelperRuntimeResolver.cpp
         src/runtime/PapyrusKeyHook.cpp
+        src/ui/SmfInspectorPage.cpp
     )
 
     add_commonlibsse_plugin(${PROJECT_NAME}
@@ -145,4 +152,6 @@ if(KEYBIND_INSPECTOR_BUILD_TESTS)
     add_keybind_core_test(GenericConfigScannerTests tests/core/GenericConfigScannerTests.cpp)
     add_keybind_core_test(PassiveScanCoordinatorTests tests/core/PassiveScanCoordinatorTests.cpp)
     add_keybind_core_test(RuntimeAndApiContractTests tests/core/RuntimeAndApiContractTests.cpp)
+    add_keybind_core_test(InspectorViewModelTests tests/core/InspectorViewModelTests.cpp)
+    add_keybind_core_test(ReportExporterTests tests/core/ReportExporterTests.cpp)
 endif()
