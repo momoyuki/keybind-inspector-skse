@@ -1,9 +1,21 @@
 #include "pch.h"
 
 #include "KeybindInspectorAPI.h"
-#include "keybind/KeyCode.h"
+#include "api/MessagingApiServer.h"
+#include "keybind/runtime/KeybindRegistry.h"
+#include "keybind/scanners/PassiveScanCoordinator.h"
+#include "keybind/scanners/ScannerCommon.h"
+#include "runtime/ClassicMcmScanner.h"
+#include "runtime/ControlMapScanner.h"
+#include "runtime/McmHelperRuntimeResolver.h"
+#include "runtime/PapyrusKeyHook.h"
+
+#include <filesystem>
+#include <string>
 
 namespace {
+
+keybind::runtime::KeybindRegistry g_registry;
 
 void setupLogging() {
     std::filesystem::path logPath;
@@ -35,6 +47,87 @@ void setupLogging() {
     spdlog::set_default_logger(std::move(log));
 }
 
+[[nodiscard]] keybind::scanners::PassiveScanEnvironment buildRuntimeScanEnvironment() {
+    keybind::scanners::PassiveScanEnvironment env;
+
+    wchar_t exePath[MAX_PATH] = {};
+    if (GetModuleFileNameW(nullptr, exePath, MAX_PATH) != 0) {
+        env.gameRootDir = std::filesystem::path(exePath).parent_path();
+        env.dataDir = env.gameRootDir / L"Data";
+    } else {
+        env.dataDir = std::filesystem::path("Data");
+    }
+
+    std::error_code ec;
+    const auto bundledProfiles =
+        env.dataDir / "SKSE" / "Plugins" / "KeybindInspector" / "known_mod_profiles.json";
+    const auto flatProfiles = env.dataDir / "SKSE" / "Plugins" / "known_mod_profiles.json";
+    if (std::filesystem::exists(bundledProfiles, ec) && !ec) {
+        env.profilesJsonPath = bundledProfiles;
+    } else if (std::filesystem::exists(flatProfiles, ec) && !ec) {
+        env.profilesJsonPath = flatProfiles;
+    }
+
+    if (auto* dataHandler = RE::TESDataHandler::GetSingleton()) {
+        const auto* mods = dataHandler->GetLoadedMods();
+        const auto modCount = dataHandler->GetLoadedModCount();
+        if (mods) {
+            for (std::uint8_t i = 0; i < modCount; ++i) {
+                if (mods[i] && !mods[i]->GetFilename().empty()) {
+                    env.activePlugins.insert(
+                        keybind::scanners::toLowerAscii(mods[i]->GetFilename()));
+                }
+            }
+        }
+        const auto* lightMods = dataHandler->GetLoadedLightMods();
+        const auto lightCount = dataHandler->GetLoadedLightModCount();
+        if (lightMods) {
+            for (std::uint16_t i = 0; i < lightCount; ++i) {
+                if (lightMods[i] && !lightMods[i]->GetFilename().empty()) {
+                    env.activePlugins.insert(
+                        keybind::scanners::toLowerAscii(lightMods[i]->GetFilename()));
+                }
+            }
+        }
+    }
+
+    return env;
+}
+
+void runInitialBaselineScan() {
+    auto controlEntries = kbi::runtime::scanControlMap();
+    const auto controlCount = controlEntries.size();
+    g_registry.setControlMapBindings(std::move(controlEntries));
+
+    const auto env = buildRuntimeScanEnvironment();
+    keybind::scanners::PassiveScanOptions scanOptions;
+    scanOptions.mcmGlobalResolver = [](std::string_view sourceForm) {
+        return kbi::runtime::resolveMcmHelperGlobalValue(sourceForm);
+    };
+
+    auto passive = keybind::scanners::runPassiveScan(env, scanOptions);
+    const auto passiveCount = passive.entries.size();
+    for (const auto& warning : passive.diagnostics.warnings) {
+        logger::warn("PassiveScan: {}", warning);
+    }
+    g_registry.setPassiveBindings(std::move(passive.entries));
+
+    const auto hookCount = kbi::runtime::PapyrusKeyHook::install(g_registry);
+    logger::info(
+        "KeybindInspector baseline ready: controlMap={}, passive={}, papyrusHooks={}",
+        controlCount,
+        passiveCount,
+        hookCount);
+}
+
+void onPluginMessage(SKSE::MessagingInterface::Message* msg) {
+    if (!msg) {
+        return;
+    }
+    kbi::api::MessagingApiServer::handleMessage(
+        msg->sender, msg->type, msg->data, msg->dataLen);
+}
+
 void onSKSEMessage(SKSE::MessagingInterface::Message* msg) {
     if (!msg) {
         return;
@@ -42,14 +135,25 @@ void onSKSEMessage(SKSE::MessagingInterface::Message* msg) {
 
     switch (msg->type) {
     case SKSE::MessagingInterface::kPostLoad:
-        logger::info("KeybindInspector: kPostLoad received (API v{})",
+        logger::info(
+            "KeybindInspector: kPostLoad (API v{} ready)",
             keybind::api::kInterfaceVersion1);
         break;
     case SKSE::MessagingInterface::kDataLoaded:
-        logger::info("KeybindInspector: kDataLoaded received (core ready, sample={})",
-            keybind::formatKeyCombo(keybind::KeyCombo{
-                keybind::InputDevice::Keyboard, 0x3F, keybind::ModifierFlags::None}));
+        runInitialBaselineScan();
         break;
+    case SKSE::MessagingInterface::kPreLoadGame:
+    case SKSE::MessagingInterface::kNewGame:
+        g_registry.clearPapyrusBindings();
+        break;
+    case SKSE::MessagingInterface::kPostLoadGame: {
+        g_registry.setControlMapBindings(kbi::runtime::scanControlMap());
+        const auto wrapped = kbi::runtime::PapyrusKeyHook::install(g_registry);
+        if (wrapped > 0) {
+            logger::info("KeybindInspector: attached {} late Papyrus key hook(s)", wrapped);
+        }
+        break;
+    }
     default:
         break;
     }
@@ -61,6 +165,8 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse) {
     SKSE::Init(a_skse);
     setupLogging();
 
+    kbi::api::MessagingApiServer::bindRegistry(&g_registry);
+
 #ifdef KEYBIND_INSPECTOR_VERSION
     logger::info("KeybindInspector v{} loaded", KEYBIND_INSPECTOR_VERSION);
 #else
@@ -69,6 +175,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse) {
 
     if (auto* messaging = SKSE::GetMessagingInterface()) {
         messaging->RegisterListener("SKSE", onSKSEMessage);
+        messaging->RegisterListener(nullptr, onPluginMessage);
     } else {
         logger::warn("KeybindInspector: SKSE messaging interface unavailable");
     }

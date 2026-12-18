@@ -28,6 +28,7 @@ set(KEYBIND_CORE_HEADERS
     core/keybind/scanners/KnownModProfileScanner.h
     core/keybind/scanners/GenericConfigScanner.h
     core/keybind/scanners/PassiveScanCoordinator.h
+    core/keybind/runtime/KeybindRegistry.h
 )
 
 set(KEYBIND_CORE_SOURCES
@@ -42,6 +43,7 @@ set(KEYBIND_CORE_SOURCES
     core/keybind/scanners/KnownModProfileScanner.cpp
     core/keybind/scanners/GenericConfigScanner.cpp
     core/keybind/scanners/PassiveScanCoordinator.cpp
+    core/keybind/runtime/KeybindRegistry.cpp
 )
 
 add_library(keybind-core STATIC
@@ -69,9 +71,19 @@ if(KEYBIND_INSPECTOR_BUILD_PLUGIN)
     set(PLUGIN_HEADERS
         include/KeybindInspectorAPI.h
         src/pch.h
+        src/api/MessagingApiServer.h
+        src/runtime/ClassicMcmScanner.h
+        src/runtime/ControlMapScanner.h
+        src/runtime/McmHelperRuntimeResolver.h
+        src/runtime/PapyrusKeyHook.h
     )
     set(PLUGIN_SOURCES
         src/main.cpp
+        src/api/MessagingApiServer.cpp
+        src/runtime/ClassicMcmScanner.cpp
+        src/runtime/ControlMapScanner.cpp
+        src/runtime/McmHelperRuntimeResolver.cpp
+        src/runtime/PapyrusKeyHook.cpp
     )
 
     add_commonlibsse_plugin(${PROJECT_NAME}
@@ -98,6 +110,15 @@ if(KEYBIND_INSPECTOR_BUILD_PLUGIN)
         target_compile_options(${PROJECT_NAME} PRIVATE /utf-8)
     endif()
     target_precompile_headers(${PROJECT_NAME} PRIVATE src/pch.h)
+
+    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory
+            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/KeybindInspector"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/resources/known_mod_profiles.json"
+            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/KeybindInspector/known_mod_profiles.json"
+        COMMENT "Copying KeybindInspector runtime resources"
+    )
 endif()
 
 if(KEYBIND_INSPECTOR_BUILD_TESTS)
@@ -123,4 +144,5 @@ if(KEYBIND_INSPECTOR_BUILD_TESTS)
     add_keybind_core_test(SmfAndProfileScannerTests tests/core/SmfAndProfileScannerTests.cpp)
     add_keybind_core_test(GenericConfigScannerTests tests/core/GenericConfigScannerTests.cpp)
     add_keybind_core_test(PassiveScanCoordinatorTests tests/core/PassiveScanCoordinatorTests.cpp)
+    add_keybind_core_test(RuntimeAndApiContractTests tests/core/RuntimeAndApiContractTests.cpp)
 endif()
