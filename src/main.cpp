@@ -9,6 +9,7 @@
 #include "runtime/ControlMapScanner.h"
 #include "runtime/McmHelperRuntimeResolver.h"
 #include "runtime/PapyrusKeyHook.h"
+#include "ui/SmfInspectorPage.h"
 
 #include <filesystem>
 #include <string>
@@ -94,7 +95,7 @@ void setupLogging() {
     return env;
 }
 
-void runInitialBaselineScan() {
+void refreshControlsAndPassiveScan() {
     auto controlEntries = kbi::runtime::scanControlMap();
     const auto controlCount = controlEntries.size();
     g_registry.setControlMapBindings(std::move(controlEntries));
@@ -112,12 +113,29 @@ void runInitialBaselineScan() {
     }
     g_registry.setPassiveBindings(std::move(passive.entries));
 
+    logger::info(
+        "KeybindInspector scan refreshed: controlMap={}, passive={}",
+        controlCount,
+        passiveCount);
+}
+
+void runInitialBaselineScan() {
+    refreshControlsAndPassiveScan();
     const auto hookCount = kbi::runtime::PapyrusKeyHook::install(g_registry);
     logger::info(
-        "KeybindInspector baseline ready: controlMap={}, passive={}, papyrusHooks={}",
-        controlCount,
-        passiveCount,
+        "KeybindInspector baseline ready (papyrusHooks={})",
         hookCount);
+}
+
+[[nodiscard]] std::filesystem::path resolveReportExportDirectory() {
+    if (auto logDir = SKSE::log::log_directory()) {
+        return *logDir;
+    }
+    wchar_t exePath[MAX_PATH] = {};
+    if (GetModuleFileNameW(nullptr, exePath, MAX_PATH) != 0) {
+        return std::filesystem::path(exePath).parent_path() / L"Data" / L"SKSE" / L"Plugins";
+    }
+    return std::filesystem::path("Data/SKSE/Plugins");
 }
 
 void onPluginMessage(SKSE::MessagingInterface::Message* msg) {
@@ -134,11 +152,23 @@ void onSKSEMessage(SKSE::MessagingInterface::Message* msg) {
     }
 
     switch (msg->type) {
-    case SKSE::MessagingInterface::kPostLoad:
+    case SKSE::MessagingInterface::kPostLoad: {
         logger::info(
             "KeybindInspector: kPostLoad (API v{} ready)",
             keybind::api::kInterfaceVersion1);
+        kbi::ui::InspectorUiCallbacks uiCallbacks{
+            .rescanPassiveAndControls = &refreshControlsAndPassiveScan,
+            .scanClassicMcm = []() { return kbi::runtime::scanClassicMcmNow(g_registry); },
+            .exportDirectory = resolveReportExportDirectory(),
+#ifdef KEYBIND_INSPECTOR_VERSION
+            .pluginVersion = KEYBIND_INSPECTOR_VERSION,
+#else
+            .pluginVersion = "0.1.0",
+#endif
+        };
+        kbi::ui::SmfInspectorPage::registerUi(g_registry, std::move(uiCallbacks));
         break;
+    }
     case SKSE::MessagingInterface::kDataLoaded:
         runInitialBaselineScan();
         break;
