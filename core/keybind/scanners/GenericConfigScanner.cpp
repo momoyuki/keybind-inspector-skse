@@ -106,8 +106,8 @@ struct ExtractedPair {
         if (trimmed.empty()) {
             return;
         }
-        const std::filesystem::path p(trimmed);
-        const auto normStem = normalizeIdentifier(p.stem().generic_string());
+        const auto p = pathFromUtf8(trimmed);
+        const auto normStem = normalizeIdentifier(pathToUtf8Generic(p.stem()));
         if (!normStem.empty()) {
             stems.insert(normStem);
         }
@@ -134,8 +134,8 @@ struct ExtractedPair {
                 if (!entry.is_regular_file(fEc) || fEc) {
                     continue;
                 }
-                if (ciEquals(entry.path().extension().generic_string(), ".dll")) {
-                    insertItem(entry.path().filename().generic_string());
+                if (ciEquals(pathToUtf8Generic(entry.path().extension()), ".dll")) {
+                    insertItem(pathToUtf8Generic(entry.path().filename()));
                 }
             }
         }
@@ -172,22 +172,21 @@ struct ExtractedPair {
         return true;
     }
 
-    std::error_code ec;
-    const auto rel = std::filesystem::relative(filePath, pluginsDir, ec);
-    if (ec || rel.empty()) {
+    const auto rel = lexicalRelativePath(filePath, pluginsDir);
+    if (!rel || rel->empty()) {
         return false;
     }
 
     std::vector<std::string> parts;
-    for (const auto& part : rel) {
-        parts.push_back(part.generic_string());
+    for (const auto& part : *rel) {
+        parts.push_back(pathToUtf8Generic(part));
     }
     if (parts.size() > 1) {
         if (matchesActiveStem(activeStems, parts.front())) {
             return true;
         }
     }
-    return matchesActiveStem(activeStems, filePath.stem().generic_string());
+    return matchesActiveStem(activeStems, pathToUtf8Generic(filePath.stem()));
 }
 
 [[nodiscard]] bool isBooleanHungarianKey(std::string_view leafKey) noexcept {
@@ -558,18 +557,16 @@ void parseTomlInlineTable(
 [[nodiscard]] std::string deriveHeuristicModName(
     const std::filesystem::path& filePath,
     const std::filesystem::path& pluginsDir) {
-    std::error_code ec;
-    const auto rel = std::filesystem::relative(filePath, pluginsDir, ec);
-    if (!ec && !rel.empty()) {
+    if (const auto rel = lexicalRelativePath(filePath, pluginsDir); rel && !rel->empty()) {
         std::vector<std::string> parts;
-        for (const auto& part : rel) {
-            parts.push_back(part.generic_string());
+        for (const auto& part : *rel) {
+            parts.push_back(pathToUtf8Generic(part));
         }
         if (parts.size() > 1) {
             return parts.front();
         }
     }
-    return filePath.stem().generic_string();
+    return pathToUtf8Generic(filePath.stem());
 }
 
 void enumerateConfigFiles(
@@ -592,13 +589,13 @@ void enumerateConfigFiles(
              dir, std::filesystem::directory_options::skip_permission_denied, ec)) {
         std::error_code itemEc;
         if (entry.is_directory(itemEc) && !itemEc) {
-            const auto lowerDir = toLowerAscii(entry.path().filename().generic_string());
+            const auto lowerDir = toLowerAscii(pathToUtf8Generic(entry.path().filename()));
             if (!isBlockedDirectoryName(lowerDir, options)) {
                 subDirs.push_back(entry.path());
             }
         } else if (entry.is_regular_file(itemEc) && !itemEc) {
-            const auto lowerName = toLowerAscii(entry.path().filename().generic_string());
-            const auto lowerExt = toLowerAscii(entry.path().extension().generic_string());
+            const auto lowerName = toLowerAscii(pathToUtf8Generic(entry.path().filename()));
+            const auto lowerExt = toLowerAscii(pathToUtf8Generic(entry.path().extension()));
             if (isSupportedConfigExtension(lowerExt) && !isBlockedFileName(lowerName, options)) {
                 files.push_back(entry.path());
             }
@@ -606,10 +603,10 @@ void enumerateConfigFiles(
     }
 
     std::sort(files.begin(), files.end(), [](const auto& a, const auto& b) {
-        return toLowerAscii(a.generic_string()) < toLowerAscii(b.generic_string());
+        return toLowerAscii(pathToUtf8Generic(a)) < toLowerAscii(pathToUtf8Generic(b));
     });
     std::sort(subDirs.begin(), subDirs.end(), [](const auto& a, const auto& b) {
-        return toLowerAscii(a.generic_string()) < toLowerAscii(b.generic_string());
+        return toLowerAscii(pathToUtf8Generic(a)) < toLowerAscii(pathToUtf8Generic(b));
     });
 
     for (auto& f : files) {
@@ -670,7 +667,7 @@ PassiveScanResult scanGenericConfigs(
         }
 
         const auto displayPath = normalizePathForDisplay(filePath, env.dataDir);
-        const auto lowerExt = toLowerAscii(filePath.extension().generic_string());
+        const auto lowerExt = toLowerAscii(pathToUtf8Generic(filePath.extension()));
         const std::string modName = deriveHeuristicModName(filePath, pluginsDir);
 
         std::vector<ExtractedPair> extracted;

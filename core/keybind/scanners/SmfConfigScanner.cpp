@@ -30,7 +30,7 @@ namespace {
     }
     for (const auto& entry : std::filesystem::directory_iterator(
              pluginsDir, std::filesystem::directory_options::skip_permission_denied, ec)) {
-        if (ciEquals(entry.path().filename().generic_string(), "SKSEMenuFramework.ini")) {
+        if (ciEquals(pathToUtf8Generic(entry.path().filename()), "SKSEMenuFramework.ini")) {
             return entry.path();
         }
     }

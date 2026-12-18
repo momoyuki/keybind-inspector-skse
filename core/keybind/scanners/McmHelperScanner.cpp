@@ -55,8 +55,8 @@ struct KeybindSpec {
         }
     }
     std::sort(entries.begin(), entries.end(), [](const auto& a, const auto& b) {
-        return toLowerAscii(a.filename().generic_string()) <
-               toLowerAscii(b.filename().generic_string());
+        return toLowerAscii(pathToUtf8Generic(a.filename())) <
+               toLowerAscii(pathToUtf8Generic(b.filename()));
     });
     return entries;
 }
@@ -65,7 +65,7 @@ struct KeybindSpec {
     const std::filesystem::path& dir,
     std::string_view expectedName) {
     std::error_code ec;
-    const auto direct = dir / expectedName;
+    const auto direct = dir / pathFromUtf8(expectedName);
     if (std::filesystem::exists(direct, ec) && !ec) {
         return direct;
     }
@@ -74,7 +74,7 @@ struct KeybindSpec {
     }
     for (const auto& entry : std::filesystem::directory_iterator(
              dir, std::filesystem::directory_options::skip_permission_denied, ec)) {
-        const auto name = entry.path().filename().generic_string();
+        const auto name = pathToUtf8Generic(entry.path().filename());
         if (ciEquals(name, expectedName)) {
             return entry.path();
         }
@@ -189,7 +189,7 @@ void collectKeymapControlsFromJson(
     std::uintmax_t maxBytes,
     std::unordered_map<std::string, std::optional<IniDocument>>& cache,
     PassiveScanDiagnostics& diag) {
-    const auto key = toLowerAscii(path.lexically_normal().generic_string());
+    const auto key = toLowerAscii(pathToUtf8Generic(path.lexically_normal()));
     if (const auto it = cache.find(key); it != cache.end()) {
         return it->second;
     }
@@ -204,7 +204,7 @@ void collectKeymapControlsFromJson(
     const auto text = readTextFileLimited(path, maxBytes, &err);
     if (!text) {
         ++diag.filesSkipped;
-        diag.warnings.push_back("MCM Helper INI skipped (" + path.generic_string() + "): " + err);
+        diag.warnings.push_back("MCM Helper INI skipped (" + pathToUtf8Generic(path) + "): " + err);
         cache.emplace(key, std::nullopt);
         return std::nullopt;
     }
@@ -250,7 +250,7 @@ PassiveScanResult scanMcmHelper(
     // 1. Scan Data/MCM/Config/*/config.json
     if (configRoot) {
         for (const auto& modDir : sortedDirectoryEntries(*configRoot, true)) {
-            const auto modDirName = modDir.filename().generic_string();
+            const auto modDirName = pathToUtf8Generic(modDir.filename());
             ModConfigMeta meta{
                 .modName = modDirName,
                 .displayName = modDirName,
@@ -486,7 +486,7 @@ PassiveScanResult scanMcmHelper(
                 continue;
             }
 
-            std::string modName = modDir.filename().generic_string();
+            std::string modName = pathToUtf8Generic(modDir.filename());
             if (const auto* mn = root->findCaseInsensitive("modName"); mn && mn->asString()) {
                 const auto trimmed = trimAscii(*mn->asString());
                 if (!trimmed.empty()) {
@@ -499,7 +499,7 @@ PassiveScanResult scanMcmHelper(
                 it != modMetaByLowerName.end()) {
                 displayName = it->second.displayName;
             } else if (const auto dirIt =
-                           modMetaByLowerName.find(toLowerAscii(modDir.filename().generic_string()));
+                           modMetaByLowerName.find(toLowerAscii(pathToUtf8Generic(modDir.filename())));
                        dirIt != modMetaByLowerName.end()) {
                 displayName = dirIt->second.displayName;
             }

@@ -2,10 +2,14 @@
 
 #include "runtime/PapyrusKeyHook.h"
 
+#include "keybind/scanners/ScannerCommon.h"
+
 #include <array>
 #include <filesystem>
+#include <mutex>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 
 namespace kbi::runtime {
 namespace {
@@ -23,8 +27,8 @@ struct ResolvedOwnerInfo {
 };
 
 [[nodiscard]] std::string stripPluginExtension(std::string_view filename) {
-    const std::filesystem::path p(filename);
-    const auto stem = p.stem().generic_string();
+    const auto p = keybind::scanners::pathFromUtf8(filename);
+    const auto stem = keybind::scanners::pathToUtf8Generic(p.stem());
     return stem.empty() ? std::string(filename) : stem;
 }
 
@@ -103,7 +107,23 @@ public:
         RE::BSTSmartPointer<RE::BSScript::IFunction> inner,
         KeyHookOp op,
         keybind::runtime::KeybindRegistry* registry) :
-        inner_(std::move(inner)), op_(op), registry_(registry) {}
+        inner_(std::move(inner)), op_(op), registry_(registry) {
+        std::scoped_lock lock(wrappersMutex());
+        liveWrappers().insert(this);
+    }
+
+    ~HookedKeyFunction() override {
+        std::scoped_lock lock(wrappersMutex());
+        liveWrappers().erase(this);
+    }
+
+    [[nodiscard]] static bool isWrapper(const RE::BSScript::IFunction* fn) {
+        if (!fn) {
+            return false;
+        }
+        std::scoped_lock lock(wrappersMutex());
+        return liveWrappers().contains(fn);
+    }
 
     [[nodiscard]] const RE::BSFixedString& GetName() const override {
         return inner_->GetName();
@@ -200,7 +220,7 @@ private:
             return;
         }
 
-        if (frame->size < 1) {
+        if (frame->size < 1 || !frame->parent) {
             return;
         }
         const std::uint32_t page = frame->GetPageForFrame();
@@ -231,16 +251,26 @@ private:
     RE::BSTSmartPointer<RE::BSScript::IFunction> inner_;
     KeyHookOp op_;
     keybind::runtime::KeybindRegistry* registry_{nullptr};
+
+    static std::mutex& wrappersMutex() {
+        static std::mutex mutex;
+        return mutex;
+    }
+
+    static std::unordered_set<const RE::BSScript::IFunction*>& liveWrappers() {
+        static std::unordered_set<const RE::BSScript::IFunction*> set;
+        return set;
+    }
 };
 
 [[nodiscard]] std::optional<KeyHookOp> classifyHookTarget(std::string_view fnName) noexcept {
-    if (_stricmp(fnName.data(), "RegisterForKey") == 0) {
+    if (keybind::scanners::ciEquals(fnName, "RegisterForKey")) {
         return KeyHookOp::RegisterForKey;
     }
-    if (_stricmp(fnName.data(), "UnregisterForKey") == 0) {
+    if (keybind::scanners::ciEquals(fnName, "UnregisterForKey")) {
         return KeyHookOp::UnregisterForKey;
     }
-    if (_stricmp(fnName.data(), "UnregisterForAllKeys") == 0) {
+    if (keybind::scanners::ciEquals(fnName, "UnregisterForAllKeys")) {
         return KeyHookOp::UnregisterForAllKeys;
     }
     return std::nullopt;
@@ -249,10 +279,14 @@ private:
 bool wrapSlotIfTarget(
     RE::BSTSmartPointer<RE::BSScript::IFunction>& slot,
     keybind::runtime::KeybindRegistry& registry) {
-    if (!slot || dynamic_cast<HookedKeyFunction*>(slot.get()) != nullptr) {
+    if (!slot || HookedKeyFunction::isWrapper(slot.get())) {
         return false;
     }
-    const auto op = classifyHookTarget(slot->GetName().c_str());
+    const char* rawName = slot->GetName().c_str();
+    if (!rawName || rawName[0] == '\0') {
+        return false;
+    }
+    const auto op = classifyHookTarget(rawName);
     if (!op) {
         return false;
     }
@@ -284,15 +318,17 @@ std::size_t PapyrusKeyHook::install(keybind::runtime::KeybindRegistry& registry)
         }
         auto* typeInfo = it->second.get();
 
-        // Wrap unlinked native functions if the type hasn't been linked yet.
-        for (auto* node = typeInfo->GetUnlinkedFunctionIter(); node != nullptr; node = node->next) {
-            if (wrapSlotIfTarget(node->func, registry)) {
-                ++wrappedCount;
+        // Wrap unlinked native functions ONLY if the type hasn't been linked yet;
+        // once linked, ObjectTypeInfo::data stores linked arrays instead.
+        if (typeInfo->linkedValid == RE::BSScript::ObjectTypeInfo::LinkValidState::kNotLinked) {
+            for (auto* node = typeInfo->GetUnlinkedFunctionIter(); node != nullptr;
+                 node = node->next) {
+                if (wrapSlotIfTarget(node->func, registry)) {
+                    ++wrappedCount;
+                }
             }
-        }
-
-        // Wrap linked member functions if the type has already been linked.
-        if (typeInfo->IsLinked()) {
+        } else if (typeInfo->IsLinkedValid()) {
+            // Wrap linked member functions if the type is validly linked.
             auto* funcs = typeInfo->GetMemberFuncIter();
             const auto count = typeInfo->GetNumMemberFuncs();
             if (funcs) {

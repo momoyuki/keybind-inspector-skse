@@ -84,7 +84,8 @@ std::atomic_bool g_classicMcmScanActive{false};
     if (quest) {
         if (const auto* file = quest->GetFile(0); file && !file->GetFilename().empty()) {
             outConfigPath = std::string(file->GetFilename());
-            return std::filesystem::path(outConfigPath).stem().generic_string();
+            return keybind::scanners::pathToUtf8Generic(
+                keybind::scanners::pathFromUtf8(outConfigPath).stem());
         }
         if (quest->GetName() && quest->GetName()[0] != '\0') {
             return quest->GetName();
@@ -115,6 +116,9 @@ void collectIntKeyVariables(
         if (const char* curName = cur->GetName();
             curName && _stricmp(curName, "SKI_ConfigBase") == 0) {
             break;
+        }
+        if (!cur->IsLinkedValid()) {
+            continue;
         }
         const auto* vars = cur->GetVariableIter();
         const auto varCount = cur->GetNumVariables();

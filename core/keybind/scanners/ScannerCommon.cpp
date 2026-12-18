@@ -200,6 +200,64 @@ std::filesystem::path resolveProfilesJsonPath(const PassiveScanEnvironment& env)
     return {};
 }
 
+std::string pathToUtf8Generic(const std::filesystem::path& path) {
+    const auto u8 = path.generic_u8string();
+    return std::string(reinterpret_cast<const char*>(u8.data()), u8.size());
+}
+
+std::filesystem::path pathFromUtf8(std::string_view utf8) {
+    return std::filesystem::path(
+        std::u8string_view(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
+}
+
+std::optional<std::filesystem::path> lexicalRelativePath(
+    const std::filesystem::path& path,
+    const std::filesystem::path& baseDir) {
+    if (path.empty() || baseDir.empty()) {
+        return std::nullopt;
+    }
+
+    const auto splitNormalized = [](const std::filesystem::path& p) {
+        std::vector<std::filesystem::path> elems;
+        for (const auto& part : p.lexically_normal()) {
+            const auto partUtf8 = pathToUtf8Generic(part);
+            if (!partUtf8.empty() && partUtf8 != ".") {
+                elems.push_back(part);
+            }
+        }
+        return elems;
+    };
+
+    const auto pathElems = splitNormalized(path);
+    const auto baseElems = splitNormalized(baseDir);
+    if (baseElems.empty() || pathElems.size() <= baseElems.size()) {
+        return std::nullopt;
+    }
+
+    for (std::size_t i = 0; i < baseElems.size(); ++i) {
+        const auto pUtf8 = pathToUtf8Generic(pathElems[i]);
+        const auto bUtf8 = pathToUtf8Generic(baseElems[i]);
+#ifdef _WIN32
+        if (!ciEquals(pUtf8, bUtf8)) {
+            return std::nullopt;
+        }
+#else
+        if (pUtf8 != bUtf8) {
+            return std::nullopt;
+        }
+#endif
+    }
+
+    std::filesystem::path rel;
+    for (std::size_t i = baseElems.size(); i < pathElems.size(); ++i) {
+        rel /= pathElems[i];
+    }
+    if (rel.empty()) {
+        return std::nullopt;
+    }
+    return rel;
+}
+
 std::string normalizePathForDisplay(
     const std::filesystem::path& path,
     const std::filesystem::path& baseDir) {
@@ -207,16 +265,14 @@ std::string normalizePathForDisplay(
         return {};
     }
     if (!baseDir.empty()) {
-        std::error_code ec;
-        const auto rel = std::filesystem::relative(path, baseDir, ec);
-        if (!ec && !rel.empty()) {
-            const auto relStr = rel.generic_string();
+        if (const auto rel = lexicalRelativePath(path, baseDir)) {
+            const auto relStr = pathToUtf8Generic(*rel);
             if (relStr != "." && !relStr.starts_with("..")) {
                 return relStr;
             }
         }
     }
-    return path.lexically_normal().generic_string();
+    return pathToUtf8Generic(path.lexically_normal());
 }
 
 std::string normalizePathKey(
