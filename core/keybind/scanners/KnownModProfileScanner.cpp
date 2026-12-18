@@ -19,16 +19,16 @@ namespace {
         const auto lower = toLowerAscii(trimAscii(dll));
         if (!lower.empty()) {
             active.insert(lower);
-            const std::filesystem::path p(lower);
-            active.insert(toLowerAscii(p.stem().generic_string()));
+            const auto p = pathFromUtf8(lower);
+            active.insert(toLowerAscii(pathToUtf8Generic(p.stem())));
         }
     }
     for (const auto& plugin : env.activePlugins) {
         const auto lower = toLowerAscii(trimAscii(plugin));
         if (!lower.empty()) {
             active.insert(lower);
-            const std::filesystem::path p(lower);
-            active.insert(toLowerAscii(p.stem().generic_string()));
+            const auto p = pathFromUtf8(lower);
+            active.insert(toLowerAscii(pathToUtf8Generic(p.stem())));
         }
     }
 
@@ -43,9 +43,9 @@ namespace {
                 if (!entry.is_regular_file(fEc) || fEc) {
                     continue;
                 }
-                if (ciEquals(entry.path().extension().generic_string(), ".dll")) {
-                    active.insert(toLowerAscii(entry.path().filename().generic_string()));
-                    active.insert(toLowerAscii(entry.path().stem().generic_string()));
+                if (ciEquals(pathToUtf8Generic(entry.path().extension()), ".dll")) {
+                    active.insert(toLowerAscii(pathToUtf8Generic(entry.path().filename())));
+                    active.insert(toLowerAscii(pathToUtf8Generic(entry.path().stem())));
                 }
             }
         }
@@ -62,7 +62,7 @@ namespace {
     }
     for (const auto& marker : profile.activeMarkers) {
         const auto lower = toLowerAscii(trimAscii(marker));
-        const auto stem = toLowerAscii(std::filesystem::path(lower).stem().generic_string());
+        const auto stem = toLowerAscii(pathToUtf8Generic(pathFromUtf8(lower).stem()));
         if (effectiveActive.contains(lower) || effectiveActive.contains(stem)) {
             return true;
         }
@@ -77,7 +77,7 @@ namespace {
         return std::nullopt;
     }
     std::error_code ec;
-    const auto rel = std::filesystem::path(relativePath);
+    const auto rel = pathFromUtf8(relativePath);
     const auto direct = baseDir / rel;
     if (std::filesystem::exists(direct, ec) && !ec) {
         return direct;
@@ -98,10 +98,10 @@ namespace {
             return std::nullopt;
         }
         bool matched = false;
-        const auto expected = part.generic_string();
+        const auto expected = pathToUtf8Generic(part);
         for (const auto& entry : std::filesystem::directory_iterator(
                  current, std::filesystem::directory_options::skip_permission_denied, ec)) {
-            if (ciEquals(entry.path().filename().generic_string(), expected)) {
+            if (ciEquals(pathToUtf8Generic(entry.path().filename()), expected)) {
                 current = entry.path();
                 matched = true;
                 break;
@@ -392,10 +392,10 @@ PassiveScanResult scanKnownModProfiles(
             }
 
             const std::string displayPath =
-                isGameRoot ? filePath.filename().generic_string()
+                isGameRoot ? pathToUtf8Generic(filePath.filename())
                            : normalizePathForDisplay(filePath, env.dataDir);
 
-            const std::string ext = toLowerAscii(filePath.extension().generic_string());
+            const std::string ext = toLowerAscii(pathToUtf8Generic(filePath.extension()));
             const bool useJson = (ext == ".json") || (ext != ".ini" && ciEquals(profile.format, "json"));
 
             if (useJson) {
@@ -505,7 +505,7 @@ PassiveScanResult scanKnownModProfiles(
     if (!loadKnownModProfilesFromFile(profilesPath, profiles, &err)) {
         PassiveScanResult result;
         result.diagnostics.warnings.push_back(
-            "Failed to load known mod profiles (" + profilesPath.generic_string() + "): " + err);
+            "Failed to load known mod profiles (" + pathToUtf8Generic(profilesPath) + "): " + err);
         return result;
     }
 

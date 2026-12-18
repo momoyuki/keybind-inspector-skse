@@ -1,6 +1,8 @@
 #include "keybind/scanners/GenericConfigScanner.h"
+#include "keybind/scanners/ScannerCommon.h"
 
 #include <chrono>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -51,7 +53,7 @@ public:
     }
 
     void write(std::string_view relPath, std::string_view content) const {
-        const auto full = root_ / relPath;
+        const auto full = root_ / keybind::scanners::pathFromUtf8(relPath);
         std::filesystem::create_directories(full.parent_path());
         std::ofstream out(full, std::ios::binary);
         out.write(content.data(), static_cast<std::streamsize>(content.size()));
@@ -158,10 +160,107 @@ void testAllFourFormatsAndGuards() {
     CHECK_TRUE(hasModEntry(unfilteredRes.entries, "GhostOrphan", 63u));
 }
 
+void testUnicodePathsAndDisplayNormalization() {
+    TempFixtureDir fx("kbi_unicode");
+    const std::string dataPrefix = "[\xE3\x83\x9D\xE3\x83\xBC\xE3\x82\xBA] Root/Data";
+    const auto dataDir = fx.path() / keybind::scanners::pathFromUtf8(dataPrefix);
+
+    fx.write(dataPrefix + "/SKSE/Plugins/[\xE3\x83\x9D\xE3\x83\xBC\xE3\x82\xBA] Lotus/LotusPoser.json",
+             R"({"controls": {"poseKey": "F7"}})");
+    fx.write(dataPrefix + "/SKSE/Plugins/\xEB\xA7\x90\xED\x92\x8D\xEC\x84\xA0\xEB\xAA\xA8\xEB\x93\x9C" "2/EquipBubbles.json",
+             R"({"openKey": 66})");
+    fx.write(dataPrefix + "/SKSE/Plugins/\xE0\xB8\x97\xE0\xB8\x94\xE0\xB8\xAA\xE0\xB8\xAD\xE0\xB8\x9A/config.ini",
+             "[Controls]\nToggleKey = 67\n");
+
+    keybind::scanners::PassiveScanEnvironment env;
+    env.dataDir = dataDir;
+    env.enforceActiveModFilter = false;
+
+    const auto res = keybind::scanners::scanGenericConfigs(env);
+    CHECK_EQ(res.entries.size(), std::size_t{3});
+    CHECK_TRUE(hasModEntry(res.entries, "[\xE3\x83\x9D\xE3\x83\xBC\xE3\x82\xBA] Lotus", 65u));
+    CHECK_TRUE(hasModEntry(res.entries, "\xEB\xA7\x90\xED\x92\x8D\xEC\x84\xA0\xEB\xAA\xA8\xEB\x93\x9C" "2", 66u));
+    CHECK_TRUE(hasModEntry(res.entries, "\xE0\xB8\x97\xE0\xB8\x94\xE0\xB8\xAA\xE0\xB8\xAD\xE0\xB8\x9A", 67u));
+
+    const auto display = keybind::scanners::normalizePathForDisplay(
+        dataDir / keybind::scanners::pathFromUtf8(
+                      "SKSE/Plugins/[\xE3\x83\x9D\xE3\x83\xBC\xE3\x82\xBA] Lotus/LotusPoser.json"),
+        dataDir);
+    CHECK_EQ(
+        display,
+        std::string("SKSE/Plugins/[\xE3\x83\x9D\xE3\x83\xBC\xE3\x82\xBA] Lotus/LotusPoser.json"));
+
+#ifdef _WIN32
+    const auto upperPath = keybind::scanners::pathFromUtf8(
+        "C:/Games/Skyrim/Data/SKSE/Plugins/[\xE3\x83\x9D\xE3\x83\xBC\xE3\x82\xBA] Lotus/LotusPoser.json");
+    const auto lowerBase = std::filesystem::path("c:/games/skyrim/data");
+    CHECK_EQ(
+        keybind::scanners::normalizePathForDisplay(upperPath, lowerBase),
+        std::string("SKSE/Plugins/[\xE3\x83\x9D\xE3\x83\xBC\xE3\x82\xBA] Lotus/LotusPoser.json"));
+#endif
+}
+
+void testLexicalRelativeDoesNotEscapeJunction() {
+    TempFixtureDir fx("kbi_junction");
+    const auto dataDir = fx.path() / "Data";
+    const auto pluginsDir = dataDir / "SKSE" / "Plugins";
+    std::filesystem::create_directories(pluginsDir);
+
+    fx.write("Data/SKSE/Plugins/LotusMod.dll", "stub");
+    const std::string targetRel =
+        "Mods/[\xE3\x83\x9D\xE3\x83\xBC\xE3\x82\xBA] Lotus Poser SE";
+    fx.write(targetRel + "/LotusPoser.json", R"({"toggleKey": "F8"})");
+
+    const auto linkPath = pluginsDir / "LotusMod";
+    const auto targetPath = fx.path() / keybind::scanners::pathFromUtf8(targetRel);
+
+#ifdef _WIN32
+    const std::wstring cmd =
+        L"cmd /c mklink /J \"" + linkPath.wstring() + L"\" \"" + targetPath.wstring() + L"\" >nul 2>nul";
+    const int mkRes = _wsystem(cmd.c_str());
+    CHECK_EQ(mkRes, 0);
+    if (mkRes == 0) {
+        keybind::scanners::PassiveScanEnvironment env;
+        env.dataDir = dataDir;
+        env.enforceActiveModFilter = true;
+
+        const auto res = keybind::scanners::scanGenericConfigs(env);
+        CHECK_EQ(res.entries.size(), std::size_t{1});
+        CHECK_TRUE(hasModEntry(res.entries, "LotusMod", 0x42u));
+        if (!res.entries.empty()) {
+            CHECK_EQ(res.entries.front().configPath, std::string("SKSE/Plugins/LotusMod/LotusPoser.json"));
+        }
+
+        std::error_code rmEc;
+        std::filesystem::remove(linkPath, rmEc);
+    }
+#else
+    std::error_code symEc;
+    std::filesystem::create_directory_symlink(targetPath, linkPath, symEc);
+    if (!symEc) {
+        keybind::scanners::PassiveScanEnvironment env;
+        env.dataDir = dataDir;
+        env.enforceActiveModFilter = true;
+
+        const auto res = keybind::scanners::scanGenericConfigs(env);
+        CHECK_EQ(res.entries.size(), std::size_t{1});
+        CHECK_TRUE(hasModEntry(res.entries, "LotusMod", 0x42u));
+        if (!res.entries.empty()) {
+            CHECK_EQ(res.entries.front().configPath, std::string("SKSE/Plugins/LotusMod/LotusPoser.json"));
+        }
+
+        std::error_code rmEc;
+        std::filesystem::remove(linkPath, rmEc);
+    }
+#endif
+}
+
 }  // namespace
 
 int main() {
     testAllFourFormatsAndGuards();
+    testUnicodePathsAndDisplayNormalization();
+    testLexicalRelativeDoesNotEscapeJunction();
 
     if (g_failures != 0) {
         std::cerr << "GenericConfigScannerTests failed with " << g_failures << " error(s)\n";

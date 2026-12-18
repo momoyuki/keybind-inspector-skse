@@ -5,6 +5,7 @@
 #include "SKSEMenuFramework.h"
 #include "keybind/KeyCode.h"
 #include "keybind/export/ReportExporter.h"
+#include "keybind/scanners/ScannerCommon.h"
 #include "keybind/ui/InspectorViewModel.h"
 
 #include <algorithm>
@@ -495,7 +496,7 @@ void renderSettingsAndScanTabLocked() {
         };
         std::string err;
         if (keybind::exporting::writeTextReport(outPath, g_ui.cachedView, meta, &err)) {
-            g_ui.statusBanner = "Saved text report to: " + outPath.generic_string();
+            g_ui.statusBanner = "Saved text report to: " + keybind::scanners::pathToUtf8Generic(outPath);
             g_ui.statusIsError = false;
         } else {
             g_ui.statusBanner = "Failed to export .txt report: " + err;
@@ -512,7 +513,7 @@ void renderSettingsAndScanTabLocked() {
         };
         std::string err;
         if (keybind::exporting::writeJsonReport(outPath, g_ui.cachedView, meta, &err)) {
-            g_ui.statusBanner = "Saved JSON report to: " + outPath.generic_string();
+            g_ui.statusBanner = "Saved JSON report to: " + keybind::scanners::pathToUtf8Generic(outPath);
             g_ui.statusIsError = false;
         } else {
             g_ui.statusBanner = "Failed to export .json report: " + err;

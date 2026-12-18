@@ -54,6 +54,12 @@ struct PassiveScanResult {
 [[nodiscard]] std::filesystem::path resolveGameRootDir(const PassiveScanEnvironment& env);
 [[nodiscard]] std::filesystem::path resolveProfilesJsonPath(const PassiveScanEnvironment& env);
 
+[[nodiscard]] std::string pathToUtf8Generic(const std::filesystem::path& path);
+[[nodiscard]] std::filesystem::path pathFromUtf8(std::string_view utf8);
+[[nodiscard]] std::optional<std::filesystem::path> lexicalRelativePath(
+    const std::filesystem::path& path,
+    const std::filesystem::path& baseDir);
+
 [[nodiscard]] std::string normalizePathForDisplay(
     const std::filesystem::path& path,
     const std::filesystem::path& baseDir);
